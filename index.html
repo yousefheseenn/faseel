@@ -32,6 +32,7 @@
     font-family:'Baloo Bhaijaan 2','Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;
     line-height:1.7;
     -webkit-text-size-adjust:100%;
+    -webkit-tap-highlight-color:transparent;
     padding-bottom:104px;
   }
   h1,h2,h3{font-family:'Cairo','Baloo Bhaijaan 2',sans-serif}
@@ -341,6 +342,7 @@ let S = loadSession();
 let BOARD = { topics: [], groups: [] };
 let VIEW = "mine";
 let adminKey = "";
+let ADMIN = null;
 let picked = null;
 
 const AR = "٠١٢٣٤٥٦٧٨٩";
@@ -398,7 +400,7 @@ async function refresh(){
     document.getElementById("upd").textContent = "آخر تحديث " +
       new Date().toLocaleTimeString("ar-EG", { hour:"2-digit", minute:"2-digit" });
   } catch(e) {
-    document.getElementById("upd").textContent = "مش قادر أحدّث البيانات: " + e.message;
+    document.getElementById("upd").textContent = "مفيش اتصال بالإنترنت دلوقتي. بنحاول تاني لوحدنا...";
   }
 }
 
@@ -507,7 +509,7 @@ function renderMine(){
         const r = await rpc("rt_release", { p_group: S.group_id, p_token: S.token });
         if (r && r.error) { toast(msgFor(r.error)); return; }
         toast("الموضوع اتفك، اختار غيره"); await refresh();
-      } catch(e){ toast("حصلت مشكلة: " + e.message); }
+      } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
     };
     return;
   }
@@ -554,7 +556,7 @@ function renderMine(){
         else toast("تم. الموضوع بقى لمجموعتك");
         picked = null;
         await refresh();
-      } catch(e){ toast("حصلت مشكلة: " + e.message); await refresh(); }
+      } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); await refresh(); }
     };
   }
 }
@@ -621,7 +623,7 @@ function msgFor(code){
     case "MEMBER_NAME": return "اكتب اسمك من حرفين على الأقل.";
     case "TOO_MANY_GROUPS": return "الموقع وصل للحد الأقصى من المجموعات.";
     case "BAD_KEY": return "مفتاح الإدارة غلط.";
-    default: return "حصلت مشكلة: " + code;
+    default: return "حصلت مشكلة. جرّب تاني، ولو فضلت كلم مسؤول الفصل.";
   }
 }
 
@@ -641,7 +643,7 @@ document.getElementById("btnCreate").onclick = async () => {
     saveSession(); picked = null;
     await refresh(); setView("mine");
     toast("اتعملت المجموعة. الكود: " + r.code);
-  } catch(e){ errBox(err, "حصلت مشكلة: " + e.message); }
+  } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "إنشاء مجموعة"; }
 };
 
@@ -661,7 +663,7 @@ document.getElementById("btnJoin").onclick = async () => {
     saveSession(); picked = null;
     await refresh(); setView("mine");
     toast("دخلت مجموعة " + r.group_name);
-  } catch(e){ errBox(err, "حصلت مشكلة: " + e.message); }
+  } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "انضمام بالكود"; }
 };
 
@@ -684,11 +686,55 @@ document.getElementById("btnAdminGo").onclick = async () => {
   await loadAdmin();
 };
 
+/* ---------------------------- export ---------------------------- */
+function csvCell(v){
+  return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+}
+function fmtWhen(x){
+  if (!x) return "";
+  const d = new Date(x);
+  if (isNaN(d)) return "";
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function buildGroupsCsv(){
+  if (!ADMIN) return "";
+  const head = ["اسم المجموعة", "كود الانضمام", "الليدر", "الأعضاء", "عدد الأفراد", "الموضوع المختار", "وقت حجز الموضوع", "وقت إنشاء المجموعة"];
+  const rows = (ADMIN.groups || []).map(g => {
+    const t = (ADMIN.topics || []).find(x => x.id === g.topic_id);
+    return [
+      g.name,
+      g.code,
+      g.leader || "",
+      (g.members || []).map(m => m.name).join(", "),
+      g.count,
+      t ? t.title : "",
+      t && t.claimed_at ? fmtWhen(t.claimed_at) : "",
+      fmtWhen(g.created_at)
+    ];
+  });
+  const lines = [head.map(csvCell).join(",")].concat(rows.map(r => r.map(csvCell).join(",")));
+  return "\ufeff" + lines.join("\r\n");
+}
+function exportGroupsCsv(){
+  const csv = buildGroupsCsv();
+  if (!csv) { toast("افتح الإدارة الأول"); return; }
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "faseel-2-11-groups-" + (() => { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); })() + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  toast("اتنزّل ملف CSV فيه " + (ADMIN.groups || []).length + " مجموعة");
+}
+
 async function loadAdmin(){
   const body = document.getElementById("adminBody");
   try {
     const r = await rpc("rt_admin", { p_key: adminKey });
     if (r.error) { toast(msgFor(r.error)); return; }
+    ADMIN = r;
     document.getElementById("adminLogin").classList.add("hide");
     document.getElementById("adminPanel").classList.remove("hide");
     const taken = r.topics.filter(t => t.group_id);
@@ -696,6 +742,7 @@ async function loadAdmin(){
       '<div class="row" style="gap:8px;margin-bottom:10px">' +
         '<span class="chip">' + ar(r.groups.length) + ' مجموعة</span>' +
         '<span class="chip">' + ar(taken.length) + ' من ' + ar(r.topics.length) + ' موضوع متاخد</span>' +
+        '<button class="btn sm" id="btnExport">تصدير CSV</button>' +
       '</div>' +
       '<h3 style="font-size:15px;margin:12px 0 4px">المواضيع المقفولة</h3>' +
       (taken.length ? taken.map(t =>
@@ -711,6 +758,9 @@ async function loadAdmin(){
             ' · ' + (g.topic_title ? 'الموضوع: ' + esc(g.topic_title) : 'من غير موضوع') + '</div>' +
         '</div>').join("");
 
+    const exp = document.getElementById("btnExport");
+    if (exp) exp.onclick = exportGroupsCsv;
+
     body.querySelectorAll("[data-open]").forEach(b => {
       b.onclick = async () => {
         if (!confirm("الموضوع هيتفتح لمجموعة تانية تختاره. متأكد؟")) return;
@@ -719,8 +769,16 @@ async function loadAdmin(){
         toast("الموضوع اتفك"); await loadAdmin(); await refresh();
       };
     });
-  } catch(e){ toast("حصلت مشكلة: " + e.message); }
+  } catch(e){ toast("مش قادر أوصل للسيرفر. جرّب تاني."); }
 }
+
+/* ---------- close modals ---------- */
+function closeModals(){
+  adminModal.classList.remove("open");
+  helpModal.classList.remove("open");
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModals(); });
+[adminModal, helpModal].forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
 
 /* ---------------------------- boot ---------------------------- */
 document.querySelectorAll("#tabs button").forEach(b => {
@@ -728,7 +786,7 @@ document.querySelectorAll("#tabs button").forEach(b => {
 });
 
 refresh();
-setInterval(() => { if (!document.hidden) refresh(); }, 6000);
+setInterval(() => { if (!document.hidden) refresh(); }, 3000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>
