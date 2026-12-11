@@ -878,6 +878,7 @@ async function changePin(){
 /* ---------------------------- delete group ---------------------------- */
 const delModal = document.getElementById("delModal");
 document.getElementById("btnDelClose").onclick = () => delModal.classList.remove("open");
+document.getElementById("btnDelGo").onclick = confirmDelete;
 delModal.addEventListener("click", e => { if (e.target === delModal) delModal.classList.remove("open"); });
 
 function openDelete(){
