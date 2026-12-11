@@ -474,13 +474,13 @@ function initial(name){
 /* ---------------------------- data ---------------------------- */
 let BOARD_JSON = "";
 
-async function refresh(){
+async function refresh(force){
   try {
     const b = await rpc("rt_board", {});
     const j = JSON.stringify(b);
     BOARD = b;
     /* مفيش تغيير في الداتا = مفيش إعادة رسم، عشان ميتلخبطش اللي بيكتب */
-    if (j !== BOARD_JSON) { BOARD_JSON = j; render(); }
+    if (force || j !== BOARD_JSON) { BOARD_JSON = j; render(); }
     document.getElementById("upd").textContent = "آخر تحديث " +
       new Date().toLocaleTimeString("ar-EG", { hour:"2-digit", minute:"2-digit" });
   } catch(e) {
@@ -898,7 +898,7 @@ async function confirmDelete(){
     delModal.classList.remove("open");
     S = null; saveSession(); picked = null;
     toast("المجموعة اتلغت، و الموضوع رجع متاح");
-    await refresh(); setView("mine");
+    await refresh(true); setView("mine");
   } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
   finally { b.disabled = false; b.textContent = "الغي المجموعة"; }
 }
@@ -1030,7 +1030,7 @@ document.getElementById("btnCreate").onclick = async () => {
     if (r.error) { errBox(err, msgFor(r.error)); return; }
     S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token || r.leader_token, me_id: r.member_id || null, me: me };
     saveSession(); picked = null;
-    await refresh(); setView("mine");
+    await refresh(true); setView("mine");
     toast("اتعملت المجموعة. الكود: " + r.code);
   } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "إنشاء مجموعة"; }
@@ -1050,7 +1050,7 @@ document.getElementById("btnJoin").onclick = async () => {
     if (r.error) { errBox(err, msgFor(r.error)); return; }
     S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token || null, me_id: r.member_id || null, me: me };
     saveSession(); picked = null;
-    await refresh(); setView("mine");
+    await refresh(true); setView("mine");
     toast("دخلت مجموعة " + r.group_name);
   } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "انضمام بالكود"; }
@@ -1072,7 +1072,7 @@ document.getElementById("btnLeaderLogin").onclick = async () => {
     if (r && r.error) { errBox(err, msgFor(r.error)); return; }
     S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token, me_id: r.member_id || null, me: r.me || name };
     saveSession(); picked = null;
-    await refresh(); setView("mine");
+    await refresh(true); setView("mine");
     toast("رجعت ليدر لمجموعة " + r.group_name);
   } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "رجوع كليدر"; }
@@ -1080,7 +1080,7 @@ document.getElementById("btnLeaderLogin").onclick = async () => {
 
 function leave(){
   if (!confirm("هتخرج من المجموعة على الجهاز ده. عضويّتك في المجموعة بتفضل زي ما هي.")) return;
-  S = null; saveSession(); picked = null; refresh(); setView("mine");
+  S = null; saveSession(); picked = null; refresh(true); setView("mine");
 }
 
 /* ---------------------------- admin ---------------------------- */
