@@ -286,7 +286,7 @@
     <div class="card">
       <div class="card-h"><h2>خطوات التسجيل</h2><span class="chip">٣ خطوات</span></div>
       <ol class="steps">
-        <li><b>افتح لينك الموقع.</b> لو الليدر بعتلك كود المجموعة، خده معاك.</li>
+        <li><b>افتح لينك الموقع.</b> <a href="https://tinyurl.com/22qfkl6y" target="_blank" rel="noopener">tinyurl.com/22qfkl6y</a> — لو الليدر بعتلك كود المجموعة، خده معاك.</li>
         <li><b>اكتب الكود و اسمك.</b> الكود في خانة «كود المجموعة»، و اسمك زي ما هو في الفصل، و دوس «انضمام بالكود». لو فتحت اللينك اللي الليدر بعتهولك على واتساب، الكود بيتحط لوحده و انت بس تكتب اسمك.</li>
         <li><b>خلاص، دخلت.</b> هتلاقي مجموعتك و أعضائها و موضوع البحث اللي الليدر اختاره. مفيش حاجة تانية تعملها.</li>
       </ol>
@@ -415,6 +415,8 @@
 const CFG = { url: "https://rwnpsdfqanojmwwcanpp.supabase.co", key: "sb_publishable_ikZFoUeoSM31C1qb4NS7ZA_la9DmZu6" };
 const LS_KEY = "rt_v1";
 const CAP = 5;
+/* اللينك القصير اللي بيتكتب في الرسالة و في الصفحة (بيوصّل لنفس الموقع) */
+const SHORT_LINK = "https://tinyurl.com/22qfkl6y";
 
 let S = loadSession();
 let BOARD = { topics: [], groups: [] };
@@ -514,8 +516,8 @@ function isLeadMember(g, m){
   return m.name === g.leader;
 }
 function joinUrl(){
-  const base = location.href.split("?")[0].split("#")[0];
-  return base + "?c=" + encodeURIComponent(myGroup() ? myGroup().code : "");
+  const g = myGroup();
+  return SHORT_LINK + "?c=" + encodeURIComponent(g ? g.code : "");
 }
 function shareMessage(){
   const g = myGroup();
@@ -1323,7 +1325,7 @@ async function buildFaseelPdf(admin){
   pdfText(ctx, "فصل ٢/١١", rightEdge - 20, PDF_MT + 37, 24, 900, PDF_C.white);
   pdfText(ctx, "توزيع المجموعات و مواضيع البحث", rightEdge - 20, PDF_MT + 58, 10.5, 600, "rgba(255,255,255,.82)");
   pdfText(ctx, pdfDateLabel(now), PDF_MX + 20, PDF_MT + 34, 10, 700, "rgba(255,255,255,.88)", "left");
-  pdfText(ctx, "yousefheseenn.github.io/faseel", PDF_MX + 20, PDF_MT + 52, 8.2, 600, "rgba(255,255,255,.55)", "left");
+  pdfText(ctx, "tinyurl.com/22qfkl6y", PDF_MX + 20, PDF_MT + 52, 8.2, 600, "rgba(255,255,255,.55)", "left");
   doc.y = PDF_MT + bandH + 16;
 
   /* ---- أرقام سريعة ---- */
