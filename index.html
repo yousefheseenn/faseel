@@ -370,6 +370,19 @@
   </div>
 </div>
 
+<div class="modal" id="delModal">
+  <div class="box">
+    <h3>إلغاء المجموعة</h3>
+    <p class="hint" style="margin:0 0 8px">ده بيلغي المجموعة كلها: الأعضاء و الموضوع يرجع «متاح» لمجموعة تانية. مفيش رجوع.</p>
+    <p class="kv" style="margin:0 0 8px">عشان تأكّد، اكتب اسم المجموعة: <b id="delName"></b></p>
+    <input id="delInput" type="text" maxlength="60" placeholder="اسم المجموعة"/>
+    <div class="row" style="margin-top:12px">
+      <button class="btn danger" id="btnDelGo">الغي المجموعة</button>
+      <button class="btn ghost sm" id="btnDelClose">رجوع</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="shareModal">
   <div class="box">
     <h3>ابعت اللينك للفريق</h3>
@@ -543,7 +556,7 @@ function renderMine(){
   const g = myGroup();
   if (!g) {
     card.innerHTML = '<div class="card-h"><h2>المجموعة مش موجودة</h2></div>' +
-      '<p class="hint">يمكن المجموعة اتشالت. خرج وادخل تاني.</p>' +
+      '<p class="hint">المجموعة دي اتلغت أو اتشالت. خرج من الجهاز و ادخل مجموعة تانية بالكود بتاعها.</p>' +
       '<button class="btn ghost" id="btnLeave2">خروج من الجهاز</button>';
     tcard.innerHTML = "";
     document.getElementById("btnLeave2").onclick = leave;
@@ -622,7 +635,12 @@ function renderMine(){
             '<button class="btn ghost sm" id="btnAddM">ضيف</button>' +
           '</div>'
         : '<div class="note">المجموعة كملت ٥ أفراد.</div>') +
-      '<div class="note">لو حد من الفريق مش معاه موبايل، اكتب اسمه هنا. أول ما يدخل بالكود بنفس الاسم، بيتحوّل لحسابه و يقدر يستخدم الموقع بنفسه.</div>';
+      '<div class="note">لو حد من الفريق مش معاه موبايل، اكتب اسمه هنا. أول ما يدخل بالكود بنفس الاسم، بيتحوّل لحسابه و يقدر يستخدم الموقع بنفسه.</div>' +
+      '<div class="sep"></div>' +
+      '<div class="row" style="justify-content:space-between">' +
+        '<span class="kv">إلغاء المجموعة</span>' +
+        '<button class="btn danger sm mini" id="btnDelGroup">حذف المجموعة</button>' +
+      '</div>';
   } else {
     manage = '<div class="sep"></div>' +
       '<div class="note">الليدر بس هو اللي يختار الموضوع، يضيف أو يشيل أعضاء، و يسلّم الليدرية.</div>';
@@ -690,6 +708,8 @@ function renderMine(){
     };
     const saveBtn = document.getElementById("btnSaveName");
     if (saveBtn) saveBtn.onclick = renameGroup;
+    const delBtn = document.getElementById("btnDelGroup");
+    if (delBtn) delBtn.onclick = openDelete;
     const pinBtn = document.getElementById("btnEditPin");
     if (pinBtn) pinBtn.onclick = () => {
       document.getElementById("pinEdit").classList.remove("hide");
@@ -851,6 +871,38 @@ async function changePin(){
   } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
 }
 
+/* ---------------------------- delete group ---------------------------- */
+const delModal = document.getElementById("delModal");
+document.getElementById("btnDelClose").onclick = () => delModal.classList.remove("open");
+delModal.addEventListener("click", e => { if (e.target === delModal) delModal.classList.remove("open"); });
+
+function openDelete(){
+  const g = myGroup();
+  if (!g) return;
+  document.getElementById("delName").textContent = g.name;
+  document.getElementById("delInput").value = "";
+  delModal.classList.add("open");
+  setTimeout(() => document.getElementById("delInput").focus(), 120);
+}
+
+async function confirmDelete(){
+  const g = myGroup();
+  if (!g) return;
+  const typed = document.getElementById("delInput").value.trim();
+  if (typed !== g.name && typed !== "متأكد") { toast("اكتب اسم المجموعة زي ما هو عشان تأكّد"); return; }
+  const b = document.getElementById("btnDelGo");
+  b.disabled = true; b.textContent = "بيلغي...";
+  try {
+    const r = await rpc("rt_delete_group", { p_group: S.group_id, p_token: S.token, p_confirm: typed });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    delModal.classList.remove("open");
+    S = null; saveSession(); picked = null;
+    toast("المجموعة اتلغت، و الموضوع رجع متاح");
+    await refresh(); setView("mine");
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+  finally { b.disabled = false; b.textContent = "الغي المجموعة"; }
+}
+
 /* ---------------------------- share ---------------------------- */
 const shareModal = document.getElementById("shareModal");
 document.getElementById("btnShareClose").onclick = () => shareModal.classList.remove("open");
@@ -956,6 +1008,8 @@ function msgFor(code){
     case "GROUP_FULL": return "المجموعة كملت ٥ أفراد.";
     case "PIN_FORMAT": return "الرمز السري لازم ٤ لـ ٦ أرقام.";
     case "BAD_PIN": return "الرمز السري غلط. جرّب تاني، و لو نسيته كلم مسؤول الفصل.";
+    case "CONFIRM": return "اكتب اسم المجموعة صح عشان تأكّد الحذف.";
+    case "NO_GROUP": return "المجموعة دي مش موجودة أو اتلغت خلاص.";
     default: return "حصلت مشكلة. جرّب تاني، ولو فضلت كلم مسؤول الفصل.";
   }
 }
@@ -1510,8 +1564,33 @@ async function loadAdmin(){
           '<div class="kv"><b>' + esc(g.name) + '</b> · <span style="letter-spacing:2px">' + esc(g.code) + '</span></div>' +
           '<div class="hint" style="margin:2px 0 0">' + ar(g.count) + ' أفراد · الليدر: ' + esc(g.leader || "—") +
             ' · ' + (g.topic_title ? 'الموضوع: ' + esc(g.topic_title) : 'من غير موضوع') + '</div>' +
-          '<div class="row" style="margin-top:6px"><button class="btn ghost sm mini" data-pin="' + esc(g.id) + '">رمز سري جديد</button></div>' +
+          '<div class="row" style="margin-top:6px">' +
+            '<button class="btn ghost sm mini" data-pin="' + esc(g.id) + '">رمز سري جديد</button>' +
+            '<button class="btn danger sm mini" data-delg="' + esc(g.id) + '">حذف المجموعة</button>' +
+          '</div>' +
         '</div>').join("");
+
+    const delList = (r.deleted || []);
+    if (delList.length) {
+      body.innerHTML += '<h3 style="font-size:15px;margin:16px 0 4px">مجموعات ملغية</h3>' +
+        delList.map(d =>
+          '<div style="border-bottom:2px dashed #e4dfd2;padding:8px 0">' +
+            '<div class="kv"><b>' + esc(d.name) + '</b> · <span style="letter-spacing:2px">' + esc(d.code) + '</span></div>' +
+            '<div class="hint" style="margin:2px 0 0">الليدر: ' + esc(d.leader || "—") +
+              ' · اتلغت: ' + esc(fmtWhen(d.deleted_at)) + ' · بواسطة: ' + esc(d.deleted_by || "—") +
+              ' · ' + ar(d.count) + ' أفراد: ' + esc((d.members || []).join("، ")) + '</div>' +
+          '</div>').join("");
+    }
+
+    body.querySelectorAll("[data-delg]").forEach(b => {
+      b.onclick = async () => {
+        const gname = prompt("اكتب اسم المجموعة عشان تأكّد الحذف (مفيش رجوع)") || "";
+        if (!gname.trim()) return;
+        const res = await rpc("rt_admin_delete_group", { p_key: adminKey, p_group: b.dataset.delg });
+        if (res.error) { toast(msgFor(res.error)); return; }
+        toast("المجموعة اتلغت"); await loadAdmin(); await refresh();
+      };
+    });
 
     const exp = document.getElementById("btnExport");
     if (exp) exp.onclick = exportGroupsCsv;
