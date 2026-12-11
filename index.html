@@ -267,6 +267,9 @@
           <input id="cGroup" type="text" maxlength="60" placeholder="مثال: مجموعة ٣" autocomplete="off"/>
           <label for="cLeader">اسمك</label>
           <input id="cLeader" type="text" maxlength="40" placeholder="اسمك زي ما هو في الفصل" autocomplete="off"/>
+          <label for="cPin">رمز سري (٤ لـ ٦ أرقام)</label>
+          <input id="cPin" class="code-in" type="tel" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"/>
+          <p class="hint" style="margin:6px 0 0">الرمز بيتحفظ على السيرفر. بترجع بيه ليدر من أي موبايل، حتى لو مسحت بيانات المتصفح.</p>
           <div style="margin-top:14px"><button class="btn" id="btnCreate">إنشاء مجموعة</button></div>
         </div>
         <div>
@@ -288,6 +291,19 @@
         <li><b>خلاص، دخلت.</b> هتلاقي مجموعتك و أعضائها و موضوع البحث اللي الليدر اختاره. مفيش حاجة تانية تعملها.</li>
       </ol>
       <div class="note">الليدر بس هو اللي يعمل المجموعة، يختار الموضوع، يضيف أو يشيل أعضاء، و يبعت اللينك للفريق.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>رجوع الليدر</h2><span class="chip">كود + اسم + رمز</span></div>
+      <p class="hint">لو انت الليدر و مسحت بيانات المتصفح أو غيّرت موبايلك: اكتب كود المجموعة و اسمك و الرمز السري، و ترجع ليدر تاني على الجهاز ده.</p>
+      <label for="lCode">كود المجموعة</label>
+      <input id="lCode" class="code-in" type="text" maxlength="8" placeholder="ABCDE" autocomplete="off"/>
+      <label for="lName">اسمك (اسم الليدر)</label>
+      <input id="lName" type="text" maxlength="40" placeholder="زي ما هو في المجموعة" autocomplete="off"/>
+      <label for="lPin">الرمز السري</label>
+      <input id="lPin" class="code-in" type="tel" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"/>
+      <div style="margin-top:14px"><button class="btn ghost" id="btnLeaderLogin">رجوع كليدر</button></div>
+      <div id="leadErr" class="note warn hide"></div>
     </div>
   </section>
 
@@ -375,7 +391,8 @@
     <p class="q">٢. الليدر بيدوس «ابعت اللينك للفريق» و يبعت الرسالة على واتساب. كل واحد بيفتح اللينك، بيكتب اسمه، و بيدخل.</p>
     <p class="q">٣. الليدر بس هو اللي بيختار موضوع البحث من العشرة، و يقدر يضيف أو يشيل أعضاء الفريق.</p>
     <p class="q">٤. الليدر مش لازم يكون أول واحد دخل. لو حب، بيدوس «خلّيه ليدر» جنب اسم أي عضو، و الليدرية تنتقل له.</p>
-    <p class="q">٥. أول ما مجموعة تختار موضوع، الموضوع بيتقفل عليها، ومحدش تاني يقدر ياخده.</p>
+    <p class="q">٥. الليدر بيحط رمز سري (٤ لـ ٦ أرقام) وقت إنشاء المجموعة. بترجع بيه ليدر من أي موبايل، و يقدر يغيّره في أي وقت من «بيانات المجموعة».</p>
+    <p class="q">٦. أول ما مجموعة تختار موضوع، الموضوع بيتقفل عليها، ومحدش تاني يقدر ياخده.</p>
     <div class="row" style="margin-top:14px"><button class="btn ghost sm" id="btnHelpClose">تمام</button></div>
   </div>
 </div>
@@ -392,6 +409,7 @@ let VIEW = "mine";
 let adminKey = "";
 let ADMIN = null;
 let picked = null;
+let dropMemberDraft = false;
 
 const AR = "٠١٢٣٤٥٦٧٨٩";
 const ar = n => String(n).replace(/\d/g, d => AR[+d]);
@@ -535,9 +553,12 @@ function renderMine(){
   const claimed = myClaim();
   const isLeader = iAmLeader();
   const members = g.members || [];
-  const keepM = (document.getElementById("mName") || {}).value || "";
+  const keepM = dropMemberDraft ? "" : ((document.getElementById("mName") || {}).value || "");
+  dropMemberDraft = false;
   const keepG = (document.getElementById("gNameIn") || {}).value;
   const editOpen = !!(document.getElementById("gNameEdit") && !document.getElementById("gNameEdit").classList.contains("hide"));
+  const pinOpen = !!(document.getElementById("pinEdit") && !document.getElementById("pinEdit").classList.contains("hide"));
+  const keepPin = (document.getElementById("pinIn") || {}).value || "";
   const focusId = (document.activeElement && document.activeElement.id) || "";
   let caret = null;
   try { if (focusId) caret = [document.getElementById(focusId).selectionStart, document.getElementById(focusId).selectionEnd]; } catch(e){ caret = null; }
@@ -580,6 +601,17 @@ function renderMine(){
         '<div class="row" style="margin-top:8px">' +
           '<button class="btn sm" id="btnSaveName">حفظ</button>' +
           '<button class="btn ghost sm" id="btnCancelName">إلغاء</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="row" style="justify-content:space-between;margin-top:14px">' +
+        '<span class="kv">الرمز السري: <b>محفوظ على السيرفر</b></span>' +
+        '<button class="btn ghost sm mini" id="btnEditPin">تغيير</button>' +
+      '</div>' +
+      '<div id="pinEdit" class="hide" style="margin-top:8px">' +
+        '<input id="pinIn" class="code-in" type="tel" inputmode="numeric" maxlength="6" placeholder="رمز جديد ٤-٦ أرقام"/>' +
+        '<div class="row" style="margin-top:8px">' +
+          '<button class="btn sm" id="btnSavePin">حفظ الرمز</button>' +
+          '<button class="btn ghost sm" id="btnCancelPin">إلغاء</button>' +
         '</div>' +
       '</div>' +
       '<div class="subh" style="margin-top:16px">أعضاء الفريق</div>' +
@@ -633,6 +665,14 @@ function renderMine(){
       const gi = document.getElementById("gNameIn");
       if (gi && keepG !== undefined && keepG !== null) gi.value = keepG;
     }
+    if (pinOpen) {
+      const pe = document.getElementById("pinEdit");
+      if (pe) pe.classList.remove("hide");
+      const pb = document.getElementById("btnEditPin");
+      if (pb) pb.classList.add("hide");
+      const pi = document.getElementById("pinIn");
+      if (pi && keepPin) pi.value = keepPin;
+    }
     if (focusId) {
       const f = document.getElementById(focusId);
       if (f) { try { f.focus(); if (caret && caret[0] != null) f.setSelectionRange(caret[0], caret[1]); } catch(e){} }
@@ -650,6 +690,19 @@ function renderMine(){
     };
     const saveBtn = document.getElementById("btnSaveName");
     if (saveBtn) saveBtn.onclick = renameGroup;
+    const pinBtn = document.getElementById("btnEditPin");
+    if (pinBtn) pinBtn.onclick = () => {
+      document.getElementById("pinEdit").classList.remove("hide");
+      pinBtn.classList.add("hide");
+      document.getElementById("pinIn").focus();
+    };
+    const pinCancel = document.getElementById("btnCancelPin");
+    if (pinCancel) pinCancel.onclick = () => {
+      document.getElementById("pinEdit").classList.add("hide");
+      document.getElementById("btnEditPin").classList.remove("hide");
+    };
+    const pinSave = document.getElementById("btnSavePin");
+    if (pinSave) pinSave.onclick = changePin;
     const addBtn = document.getElementById("btnAddM");
     if (addBtn) addBtn.onclick = addMember;
     const nameIn = document.getElementById("gNameIn");
@@ -753,6 +806,8 @@ async function addMember(){
   try {
     const r = await rpc("rt_add_member", { p_group: S.group_id, p_token: S.token, p_name: name });
     if (r && r.error) { toast(msgFor(r.error)); return; }
+    dropMemberDraft = true;
+    el.value = "";
     toast("اتضاف " + name); await refresh();
   } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
 }
@@ -778,6 +833,21 @@ async function transferLeader(id){
     const r = await rpc("rt_transfer_leader", { p_group: S.group_id, p_token: S.token, p_member: id });
     if (r && r.error) { toast(msgFor(r.error)); return; }
     toast("الليدرية بقت لـ " + m.name); await refresh();
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+}
+
+async function changePin(){
+  const el = document.getElementById("pinIn");
+  if (!el) return;
+  const pin = digits6(el.value);
+  if (pin.length < 4 || pin.length > 6) { toast("الرمز لازم ٤ لـ ٦ أرقام"); return; }
+  try {
+    const r = await rpc("rt_set_pin", { p_group: S.group_id, p_token: S.token, p_pin: pin });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    el.value = "";
+    document.getElementById("pinEdit").classList.add("hide");
+    document.getElementById("btnEditPin").classList.remove("hide");
+    toast("الرمز السري اتغيّر");
   } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
 }
 
@@ -860,6 +930,13 @@ function renderGroups(){
 }
 
 /* ---------------------------- actions ---------------------------- */
+function digits6(v){
+  return String(v == null ? "" : v)
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/\D/g, "");
+}
+
 function msgFor(code){
   switch (code) {
     case "TAKEN": return "الموضوع ده اتاخد من مجموعة تانية قبل ما توصل. اختار غيره.";
@@ -877,6 +954,8 @@ function msgFor(code){
     case "ALREADY_LEADER": return "ده الليدر خلاص.";
     case "LEADER_LOCKED": return "مش ممكن تشيل الليدر. سلّم الليدرية لحد تاني الأول.";
     case "GROUP_FULL": return "المجموعة كملت ٥ أفراد.";
+    case "PIN_FORMAT": return "الرمز السري لازم ٤ لـ ٦ أرقام.";
+    case "BAD_PIN": return "الرمز السري غلط. جرّب تاني، و لو نسيته كلم مسؤول الفصل.";
     default: return "حصلت مشكلة. جرّب تاني، ولو فضلت كلم مسؤول الفصل.";
   }
 }
@@ -884,14 +963,16 @@ function msgFor(code){
 document.getElementById("btnCreate").onclick = async () => {
   const gname = document.getElementById("cGroup").value.trim();
   const me = document.getElementById("cLeader").value.trim();
+  const pin = digits6(document.getElementById("cPin").value);
   const err = document.getElementById("joinErr");
   if (gname.length < 2) { errBox(err, "اكتب اسم المجموعة."); return; }
   if (me.length < 2) { errBox(err, "اكتب اسمك."); return; }
+  if (pin.length < 4 || pin.length > 6) { errBox(err, "الرمز السري لازم ٤ لـ ٦ أرقام."); return; }
   errBox(err, "");
   const b = document.getElementById("btnCreate");
   b.disabled = true; b.textContent = "بينشئ...";
   try {
-    const r = await rpc("rt_create_group", { p_group: gname, p_leader: me });
+    const r = await rpc("rt_create_group", { p_group: gname, p_leader: me, p_pin: pin });
     if (r.error) { errBox(err, msgFor(r.error)); return; }
     S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token || r.leader_token, me_id: r.member_id || null, me: me };
     saveSession(); picked = null;
@@ -919,6 +1000,28 @@ document.getElementById("btnJoin").onclick = async () => {
     toast("دخلت مجموعة " + r.group_name);
   } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
   finally { b.disabled = false; b.textContent = "انضمام بالكود"; }
+};
+
+document.getElementById("btnLeaderLogin").onclick = async () => {
+  const code = document.getElementById("lCode").value.trim().toUpperCase();
+  const name = document.getElementById("lName").value.trim();
+  const pin = digits6(document.getElementById("lPin").value);
+  const err = document.getElementById("leadErr");
+  if (code.length < 4) { errBox(err, "اكتب كود المجموعة."); return; }
+  if (name.length < 2) { errBox(err, "اكتب اسمك زي ما هو في المجموعة."); return; }
+  if (pin.length < 4) { errBox(err, "اكتب الرمز السري."); return; }
+  errBox(err, "");
+  const b = document.getElementById("btnLeaderLogin");
+  b.disabled = true; b.textContent = "بندخل...";
+  try {
+    const r = await rpc("rt_leader_login", { p_code: code, p_name: name, p_pin: pin });
+    if (r && r.error) { errBox(err, msgFor(r.error)); return; }
+    S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token, me_id: r.member_id || null, me: r.me || name };
+    saveSession(); picked = null;
+    await refresh(); setView("mine");
+    toast("رجعت ليدر لمجموعة " + r.group_name);
+  } catch(e){ errBox(err, "مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني."); }
+  finally { b.disabled = false; b.textContent = "رجوع كليدر"; }
 };
 
 function leave(){
@@ -1407,12 +1510,24 @@ async function loadAdmin(){
           '<div class="kv"><b>' + esc(g.name) + '</b> · <span style="letter-spacing:2px">' + esc(g.code) + '</span></div>' +
           '<div class="hint" style="margin:2px 0 0">' + ar(g.count) + ' أفراد · الليدر: ' + esc(g.leader || "—") +
             ' · ' + (g.topic_title ? 'الموضوع: ' + esc(g.topic_title) : 'من غير موضوع') + '</div>' +
+          '<div class="row" style="margin-top:6px"><button class="btn ghost sm mini" data-pin="' + esc(g.id) + '">رمز سري جديد</button></div>' +
         '</div>').join("");
 
     const exp = document.getElementById("btnExport");
     if (exp) exp.onclick = exportGroupsCsv;
     const pdfBtn = document.getElementById("btnPdf");
     if (pdfBtn) pdfBtn.onclick = exportPdf;
+
+    body.querySelectorAll("[data-pin]").forEach(b => {
+      b.onclick = async () => {
+        const pin = digits6(prompt("اكتب رمز سري جديد للمجموعة (٤ لـ ٦ أرقام)") || "");
+        if (!pin) return;
+        if (pin.length < 4 || pin.length > 6) { toast("الرمز لازم ٤ لـ ٦ أرقام"); return; }
+        const res = await rpc("rt_admin_reset_pin", { p_key: adminKey, p_group: b.dataset.pin, p_pin: pin });
+        if (res.error) { toast(msgFor(res.error)); return; }
+        toast("الرمز اتغيّر. قول الرمز الجديد للليدر.");
+      };
+    });
 
     body.querySelectorAll("[data-open]").forEach(b => {
       b.onclick = async () => {
