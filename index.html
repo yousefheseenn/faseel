@@ -175,6 +175,28 @@
   .bar{height:8px;border-radius:999px;border:var(--bd);margin-top:9px;overflow:hidden;background:#fff}
   .bar i{display:block;height:100%;background:var(--ink)}
 
+  /* ---------- steps / team manage ---------- */
+  ol.steps{margin:10px 0 0;padding:0;list-style:none;counter-reset:st}
+  ol.steps li{counter-increment:st;position:relative;padding-inline-start:42px;margin:11px 0;
+    font-family:'Cairo',sans-serif;font-size:13.5px;font-weight:600;color:#3a4066;line-height:1.75}
+  ol.steps li b{color:var(--ink);font-weight:900}
+  ol.steps li::before{content:counter(st);position:absolute;inset-inline-start:0;top:0;
+    width:29px;height:29px;border-radius:50%;border:var(--bd);background:var(--tint);
+    display:grid;place-items:center;font-family:'Cairo',sans-serif;font-size:14px;font-weight:900;color:var(--ink)}
+  .subh{font-family:'Cairo',sans-serif;font-size:14px;font-weight:900;margin:0 0 6px}
+  .mngs{margin-top:6px}
+  .mng{display:flex;align-items:center;gap:8px;justify-content:space-between;
+    border-bottom:2px dashed #e4dfd2;padding:8px 0}
+  .mng:last-child{border-bottom:0}
+  .mng .mn{font-family:'Cairo',sans-serif;font-size:13.5px;font-weight:800;flex:1 1 auto;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn.mini{min-height:34px;padding:4px 12px;font-size:12.5px}
+  .chip.lead{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #shareText{width:100%;min-height:104px;font-family:'Cairo',sans-serif;font-size:13.5px;font-weight:600;
+    border:var(--bd);border-radius:14px;padding:10px 12px;background:var(--tint);color:var(--ink);
+    resize:vertical;line-height:1.7}
+  .btn.wa{background:#1f7a4d;border-color:#1f7a4d}
+
   /* ---------- bottom nav ---------- */
   .bnav{
     position:fixed;inset-inline:0;bottom:0;z-index:40;
@@ -237,7 +259,7 @@
   <section id="view-join">
     <div class="card">
       <div class="card-h"><h2>ابدأ من هنا</h2><span class="chip">٥ أفراد للمجموعة</span></div>
-      <p class="hint">أول واحد بيعمل المجموعة بيبقى الليدر، وباقي الفريق بيدخل بكود المجموعة.</p>
+      <p class="hint">الليدر هو اللي بيعمل المجموعة و يختار الموضوع، و باقي الفريق بيدخل بكود المجموعة أو باللينك.</p>
 
       <div class="grid2 two">
         <div>
@@ -256,6 +278,16 @@
         </div>
       </div>
       <div id="joinErr" class="note warn hide"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>خطوات التسجيل</h2><span class="chip">٣ خطوات</span></div>
+      <ol class="steps">
+        <li><b>افتح لينك الموقع.</b> لو الليدر بعتلك كود المجموعة، خده معاك.</li>
+        <li><b>اكتب الكود و اسمك.</b> الكود في خانة «كود المجموعة»، و اسمك زي ما هو في الفصل، و دوس «انضمام بالكود». لو فتحت اللينك اللي الليدر بعتهولك على واتساب، الكود بيتحط لوحده و انت بس تكتب اسمك.</li>
+        <li><b>خلاص، دخلت.</b> هتلاقي مجموعتك و أعضائها و موضوع البحث اللي الليدر اختاره. مفيش حاجة تانية تعملها.</li>
+      </ol>
+      <div class="note">الليدر بس هو اللي يعمل المجموعة، يختار الموضوع، يضيف أو يشيل أعضاء، و يبعت اللينك للفريق.</div>
     </div>
   </section>
 
@@ -322,13 +354,28 @@
   </div>
 </div>
 
+<div class="modal" id="shareModal">
+  <div class="box">
+    <h3>ابعت اللينك للفريق</h3>
+    <p class="hint" style="margin:0 0 8px">الرسالة دي جاهزة. ابعتها على واتساب أو انسخها زي ما هي.</p>
+    <textarea id="shareText" readonly></textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn wa sm" id="btnShareWa">واتساب</button>
+      <button class="btn sm" id="btnShareCopy">نسخ الرسالة</button>
+      <button class="btn ghost sm" id="btnShareMore">مشاركة</button>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="btnShareClose">إغلاق</button></div>
+  </div>
+</div>
+
 <div class="modal" id="helpModal">
   <div class="box">
     <h3>إزاي بيشتغل؟</h3>
-    <p class="q">١. كل مجموعة ٥ أفراد. أول واحد بيعمل المجموعة بيبقى الليدر وبيطلعله كود.</p>
-    <p class="q">٢. باقي الفريق بيدخل بكود المجموعة واسمه، والحد الأقصى ٥ أفراد.</p>
-    <p class="q">٣. الليدر بس هو اللي بيختار موضوع البحث من العشرة.</p>
-    <p class="q">٤. أول ما مجموعة تختار موضوع، الموضوع بيتقفل عليها، ومحدش تاني يقدر ياخده.</p>
+    <p class="q">١. كل مجموعة ٥ أفراد. الليدر بيعمل المجموعة و بيكتب اسم المجموعة و اسمه.</p>
+    <p class="q">٢. الليدر بيدوس «ابعت اللينك للفريق» و يبعت الرسالة على واتساب. كل واحد بيفتح اللينك، بيكتب اسمه، و بيدخل.</p>
+    <p class="q">٣. الليدر بس هو اللي بيختار موضوع البحث من العشرة، و يقدر يضيف أو يشيل أعضاء الفريق.</p>
+    <p class="q">٤. الليدر مش لازم يكون أول واحد دخل. لو حب، بيدوس «خلّيه ليدر» جنب اسم أي عضو، و الليدرية تنتقل له.</p>
+    <p class="q">٥. أول ما مجموعة تختار موضوع، الموضوع بيتقفل عليها، ومحدش تاني يقدر ياخده.</p>
     <div class="row" style="margin-top:14px"><button class="btn ghost sm" id="btnHelpClose">تمام</button></div>
   </div>
 </div>
@@ -394,10 +441,15 @@ function initial(name){
 }
 
 /* ---------------------------- data ---------------------------- */
+let BOARD_JSON = "";
+
 async function refresh(){
   try {
-    BOARD = await rpc("rt_board", {});
-    render();
+    const b = await rpc("rt_board", {});
+    const j = JSON.stringify(b);
+    BOARD = b;
+    /* مفيش تغيير في الداتا = مفيش إعادة رسم، عشان ميتلخبطش اللي بيكتب */
+    if (j !== BOARD_JSON) { BOARD_JSON = j; render(); }
     document.getElementById("upd").textContent = "آخر تحديث " +
       new Date().toLocaleTimeString("ar-EG", { hour:"2-digit", minute:"2-digit" });
   } catch(e) {
@@ -413,6 +465,28 @@ function myClaim(){
   const g = myGroup();
   if (!g || !g.topic_id) return null;
   return (BOARD.topics || []).find(t => t.id === g.topic_id) || null;
+}
+/* الليدرية بتيجي من السيرفر: العضو اللي اسمه هو اسم الليدر في المجموعة */
+function iAmLeader(){
+  const g = myGroup();
+  if (!g || !S) return false;
+  if (!S.me_id || !g.leader_id) return false;
+  return g.leader_id === S.me_id;
+}
+function isLeadMember(g, m){
+  if (!g || !m) return false;
+  if (g.leader_id) return m.id === g.leader_id;
+  return m.name === g.leader;
+}
+function joinUrl(){
+  const base = location.href.split("?")[0].split("#")[0];
+  return base + "?c=" + encodeURIComponent(myGroup() ? myGroup().code : "");
+}
+function shareMessage(){
+  const g = myGroup();
+  if (!g) return "";
+  return "انضم لمجموعة «" + g.name + "» في موقع فصل ٢/١١\n" +
+    "الكود: " + g.code + "\n" + joinUrl();
 }
 
 /* ---------------------------- views ---------------------------- */
@@ -459,41 +533,136 @@ function renderMine(){
   }
 
   const claimed = myClaim();
-  const isLeader = !!S.token;
+  const isLeader = iAmLeader();
   const members = g.members || [];
+  const keepM = (document.getElementById("mName") || {}).value || "";
+  const keepG = (document.getElementById("gNameIn") || {}).value;
+  const editOpen = !!(document.getElementById("gNameEdit") && !document.getElementById("gNameEdit").classList.contains("hide"));
+  const focusId = (document.activeElement && document.activeElement.id) || "";
+  let caret = null;
+  try { if (focusId) caret = [document.getElementById(focusId).selectionStart, document.getElementById(focusId).selectionEnd]; } catch(e){ caret = null; }
+  const meId = S.me_id || null;
 
   let people = members.map(m => {
-    const lead = m.name === g.leader;
+    const lead = isLeadMember(g, m);
+    const tag = lead ? "الليدر" : (m.id === meId ? "أنت" : "");
     return '<div class="person ' + (lead ? "leader" : "") + '">' +
       '<div class="av">' + esc(initial(m.name)) + '</div>' +
       '<span>' + esc(m.name) + '</span>' +
-      (lead ? '<em>الليدر</em>' : '<em>&nbsp;</em>') +
+      '<em>' + (tag || "&nbsp;") + '</em>' +
       '</div>';
   }).join("");
   for (let i = members.length; i < CAP; i++) {
     people += '<div class="person empty"><div class="av"></div><span>مكان فاضي</span><em>&nbsp;</em></div>';
   }
 
+  /* ---- leader tools ---- */
+  let manage = "";
+  if (isLeader) {
+    const rows = members.map(m => {
+      if (isLeadMember(g, m)) {
+        return '<div class="mng"><span class="mn">' + esc(m.name) + '</span>' +
+          '<span class="chip lead">الليدر</span></div>';
+      }
+      return '<div class="mng"><span class="mn">' + esc(m.name) + '</span>' +
+        '<button class="btn ghost sm mini" data-lead="' + esc(m.id) + '">خلّيه ليدر</button>' +
+        '<button class="btn danger sm mini" data-del="' + esc(m.id) + '">شيل</button></div>';
+    }).join("");
+    manage =
+      '<div class="sep"></div>' +
+      '<div class="subh">بيانات المجموعة</div>' +
+      '<div class="row" style="justify-content:space-between">' +
+        '<span class="kv">اسم المجموعة: <b>' + esc(g.name) + '</b></span>' +
+        '<button class="btn ghost sm mini" id="btnEditName">تعديل</button>' +
+      '</div>' +
+      '<div id="gNameEdit" class="hide" style="margin-top:8px">' +
+        '<input id="gNameIn" type="text" maxlength="60" value="' + esc(g.name) + '"/>' +
+        '<div class="row" style="margin-top:8px">' +
+          '<button class="btn sm" id="btnSaveName">حفظ</button>' +
+          '<button class="btn ghost sm" id="btnCancelName">إلغاء</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="subh" style="margin-top:16px">أعضاء الفريق</div>' +
+      '<div class="mngs">' + rows + '</div>' +
+      (members.length < CAP
+        ? '<div class="row" style="margin-top:10px">' +
+            '<input id="mName" type="text" maxlength="40" placeholder="اسم عضو مش معاه موبايل" style="flex:1 1 160px"/>' +
+            '<button class="btn ghost sm" id="btnAddM">ضيف</button>' +
+          '</div>'
+        : '<div class="note">المجموعة كملت ٥ أفراد.</div>') +
+      '<div class="note">لو حد من الفريق مش معاه موبايل، اكتب اسمه هنا. أول ما يدخل بالكود بنفس الاسم، بيتحوّل لحسابه و يقدر يستخدم الموقع بنفسه.</div>';
+  } else {
+    manage = '<div class="sep"></div>' +
+      '<div class="note">الليدر بس هو اللي يختار الموضوع، يضيف أو يشيل أعضاء، و يسلّم الليدرية.</div>';
+  }
+
   card.innerHTML =
     '<div class="card-h"><h2>مجموعتنا</h2>' +
       '<span class="chip" id="capChip">' + ar(members.length) + ' من ٥</span></div>' +
     '<div class="people">' + people + '</div>' +
-    '<div class="codebox"><span class="k">كود الانضمام</span><span class="v">' + esc(g.code) + '</span></div>' +
+    '<div class="codebox"><span class="k">كود الانضمام</span><span class="v">' + esc(g.code) + '</span>' +
+      '<button class="btn ghost sm mini" id="btnCopy">نسخ</button></div>' +
     '<div class="row" style="margin-top:12px">' +
-      '<button class="btn ghost sm" id="btnCopy">نسخ الكود</button>' +
-      (members.length < CAP
-        ? '<span class="chip ok">في مكان كمان</span>'
-        : '<span class="chip taken">المجموعة كملت</span>') +
+      (isLeader
+        ? '<button class="btn" id="btnShare">ابعت اللينك للفريق</button>'
+        : '<button class="btn ghost" id="btnShare">شير الكود للفريق</button>') +
+    '</div>' +
+    '<div class="row" style="margin-top:8px">' +
+      (members.length < CAP ? '<span class="chip ok">في مكان كمان</span>' : '<span class="chip taken">المجموعة كملت</span>') +
     '</div>' +
     '<div class="sep"></div>' +
     '<div class="kv">مسجّل باسم <b>' + esc(S.me || "") + '</b>' + (isLeader ? ' · أنت الليدر' : '') + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn ghost sm" id="btnLeave">خروج من الجهاز</button></div>';
+    manage +
+    '<div class="row" style="margin-top:14px"><button class="btn ghost sm" id="btnLeave">خروج من الجهاز</button></div>';
 
   document.getElementById("btnCopy").onclick = async () => {
     try { await navigator.clipboard.writeText(g.code); toast("اتنسخ الكود"); }
     catch(e){ toast("الكود: " + g.code); }
   };
+  document.getElementById("btnShare").onclick = openShare;
   document.getElementById("btnLeave").onclick = leave;
+
+  if (isLeader) {
+    const mKeep = document.getElementById("mName");
+    if (mKeep && keepM) mKeep.value = keepM;
+    if (editOpen) {
+      const ge = document.getElementById("gNameEdit");
+      if (ge) ge.classList.remove("hide");
+      const eb = document.getElementById("btnEditName");
+      if (eb) eb.classList.add("hide");
+      const gi = document.getElementById("gNameIn");
+      if (gi && keepG !== undefined && keepG !== null) gi.value = keepG;
+    }
+    if (focusId) {
+      const f = document.getElementById(focusId);
+      if (f) { try { f.focus(); if (caret && caret[0] != null) f.setSelectionRange(caret[0], caret[1]); } catch(e){} }
+    }
+    const editBtn = document.getElementById("btnEditName");
+    if (editBtn) editBtn.onclick = () => {
+      document.getElementById("gNameEdit").classList.remove("hide");
+      editBtn.classList.add("hide");
+      document.getElementById("gNameIn").focus();
+    };
+    const cancelBtn = document.getElementById("btnCancelName");
+    if (cancelBtn) cancelBtn.onclick = () => {
+      document.getElementById("gNameEdit").classList.add("hide");
+      document.getElementById("btnEditName").classList.remove("hide");
+    };
+    const saveBtn = document.getElementById("btnSaveName");
+    if (saveBtn) saveBtn.onclick = renameGroup;
+    const addBtn = document.getElementById("btnAddM");
+    if (addBtn) addBtn.onclick = addMember;
+    const nameIn = document.getElementById("gNameIn");
+    if (nameIn) nameIn.addEventListener("keydown", e => { if (e.key === "Enter") renameGroup(); });
+    const mIn = document.getElementById("mName");
+    if (mIn) mIn.addEventListener("keydown", e => { if (e.key === "Enter") addMember(); });
+    card.querySelectorAll("[data-lead]").forEach(b => {
+      b.onclick = () => transferLeader(b.dataset.lead);
+    });
+    card.querySelectorAll("[data-del]").forEach(b => {
+      b.onclick = () => removeMember(b.dataset.del);
+    });
+  }
 
   /* ---- topic card ---- */
   if (claimed) {
@@ -517,7 +686,7 @@ function renderMine(){
 
   if (!isLeader) {
     tcard.innerHTML = '<div class="card-h"><h2>اختيار الموضوع</h2><span class="chip">الليدر بيختار</span></div>' +
-      '<p class="hint">مجموعتك لسه مختارتش موضوع. الليدر هو اللي يختار من حسابه.</p>';
+      '<p class="hint">مجموعتك لسه مختارتش موضوع. الليدر هو اللي يختار من حسابه، و انت هتشوفه هنا أول ما يختار.</p>';
     return;
   }
 
@@ -560,6 +729,86 @@ function renderMine(){
       } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); await refresh(); }
     };
   }
+}
+
+/* ---------------------------- leader tools ---------------------------- */
+async function renameGroup(){
+  const el = document.getElementById("gNameIn");
+  if (!el) return;
+  const name = el.value.trim();
+  if (name.length < 2) { toast("اكتب اسم مجموعة من حرفين على الأقل"); return; }
+  try {
+    const r = await rpc("rt_rename_group", { p_group: S.group_id, p_token: S.token, p_name: name });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    if (S) { S.group_name = name; saveSession(); }
+    toast("اسم المجموعة اتغيّر"); await refresh();
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+}
+
+async function addMember(){
+  const el = document.getElementById("mName");
+  if (!el) return;
+  const name = el.value.trim();
+  if (name.length < 2) { toast("اكتب اسم من حرفين على الأقل"); return; }
+  try {
+    const r = await rpc("rt_add_member", { p_group: S.group_id, p_token: S.token, p_name: name });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    toast("اتضاف " + name); await refresh();
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+}
+
+async function removeMember(id){
+  const g = myGroup(); if (!g) return;
+  const m = (g.members || []).find(x => x.id === id);
+  if (!m) return;
+  if (!confirm("تشيل " + m.name + " من المجموعة؟")) return;
+  try {
+    const r = await rpc("rt_remove_member", { p_group: S.group_id, p_token: S.token, p_member: id });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    toast("اتشال " + m.name); await refresh();
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+}
+
+async function transferLeader(id){
+  const g = myGroup(); if (!g) return;
+  const m = (g.members || []).find(x => x.id === id);
+  if (!m) return;
+  if (!confirm("تسلّم الليدرية لـ " + m.name + "؟\\n\\nبعد كده " + m.name + " هو اللي يختار الموضوع و يعدّل، و انت مش هتقدر تعدّل حاجة.")) return;
+  try {
+    const r = await rpc("rt_transfer_leader", { p_group: S.group_id, p_token: S.token, p_member: id });
+    if (r && r.error) { toast(msgFor(r.error)); return; }
+    toast("الليدرية بقت لـ " + m.name); await refresh();
+  } catch(e){ toast("مش قادر أوصل. جرّب تاني بعد لحظة."); }
+}
+
+/* ---------------------------- share ---------------------------- */
+const shareModal = document.getElementById("shareModal");
+document.getElementById("btnShareClose").onclick = () => shareModal.classList.remove("open");
+shareModal.addEventListener("click", e => { if (e.target === shareModal) shareModal.classList.remove("open"); });
+document.getElementById("btnShareCopy").onclick = async () => {
+  const txt = document.getElementById("shareText").value;
+  try { await navigator.clipboard.writeText(txt); toast("الرسالة اتنسخت"); }
+  catch(e){
+    const ta = document.getElementById("shareText");
+    ta.removeAttribute("readonly"); ta.select(); document.execCommand("copy");
+    ta.setAttribute("readonly", ""); toast("الرسالة اتنسخت");
+  }
+};
+document.getElementById("btnShareWa").onclick = () => {
+  const txt = document.getElementById("shareText").value;
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+};
+document.getElementById("btnShareMore").onclick = async () => {
+  const txt = document.getElementById("shareText").value;
+  if (navigator.share) {
+    try { await navigator.share({ text: txt }); } catch(e){}
+  } else { toast("انسخ الرسالة و ابعتها زي ما تحب"); }
+};
+function openShare(){
+  const g = myGroup();
+  if (!g) return;
+  document.getElementById("shareText").value = shareMessage();
+  shareModal.classList.add("open");
 }
 
 function anglesHtml(t){
@@ -624,6 +873,10 @@ function msgFor(code){
     case "MEMBER_NAME": return "اكتب اسمك من حرفين على الأقل.";
     case "TOO_MANY_GROUPS": return "الموقع وصل للحد الأقصى من المجموعات.";
     case "BAD_KEY": return "مفتاح الإدارة غلط.";
+    case "NO_MEMBER": return "العضو ده مش موجود في المجموعة.";
+    case "ALREADY_LEADER": return "ده الليدر خلاص.";
+    case "LEADER_LOCKED": return "مش ممكن تشيل الليدر. سلّم الليدرية لحد تاني الأول.";
+    case "GROUP_FULL": return "المجموعة كملت ٥ أفراد.";
     default: return "حصلت مشكلة. جرّب تاني، ولو فضلت كلم مسؤول الفصل.";
   }
 }
@@ -640,7 +893,7 @@ document.getElementById("btnCreate").onclick = async () => {
   try {
     const r = await rpc("rt_create_group", { p_group: gname, p_leader: me });
     if (r.error) { errBox(err, msgFor(r.error)); return; }
-    S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.leader_token, me: me };
+    S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token || r.leader_token, me_id: r.member_id || null, me: me };
     saveSession(); picked = null;
     await refresh(); setView("mine");
     toast("اتعملت المجموعة. الكود: " + r.code);
@@ -660,7 +913,7 @@ document.getElementById("btnJoin").onclick = async () => {
   try {
     const r = await rpc("rt_join_group", { p_code: code, p_name: me });
     if (r.error) { errBox(err, msgFor(r.error)); return; }
-    S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: null, me: me };
+    S = { group_id: r.group_id, group_name: r.group_name, code: r.code, token: r.token || null, me_id: r.member_id || null, me: me };
     saveSession(); picked = null;
     await refresh(); setView("mine");
     toast("دخلت مجموعة " + r.group_name);
@@ -1184,6 +1437,20 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModals(
 document.querySelectorAll("#tabs button").forEach(b => {
   b.onclick = () => setView(b.dataset.view);
 });
+
+/* لينك المشاركة: ?c=CODE */
+(function prefillFromLink(){
+  try {
+    const qp = new URLSearchParams(location.search);
+    const c = (qp.get("c") || qp.get("code") || "").trim().toUpperCase();
+    if (!c || S) return;
+    const codeIn = document.getElementById("jCode");
+    codeIn.value = c;
+    document.getElementById("joinErr").textContent = "الكود " + c + " اتحط لوحده من اللينك. اكتب اسمك و دوس انضمام.";
+    document.getElementById("joinErr").classList.remove("hide");
+    document.getElementById("jName").focus();
+  } catch(e){}
+})();
 
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 3000);
