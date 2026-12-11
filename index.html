@@ -184,6 +184,10 @@
     width:29px;height:29px;border-radius:50%;border:var(--bd);background:var(--tint);
     display:grid;place-items:center;font-family:'Cairo',sans-serif;font-size:14px;font-weight:900;color:var(--ink)}
   .subh{font-family:'Cairo',sans-serif;font-size:14px;font-weight:900;margin:0 0 6px}
+  .seg{display:flex;gap:8px;margin:10px 0 2px}
+  .seg button{flex:1 1 0;border:var(--bd);background:var(--card);border-radius:999px;min-height:44px;
+    font-family:'Cairo',sans-serif;font-size:14px;font-weight:800;color:var(--ink);cursor:pointer}
+  .seg button.on{background:var(--ink);color:#fff}
   .mngs{margin-top:6px}
   .mng{display:flex;align-items:center;gap:8px;justify-content:space-between;
     border-bottom:2px dashed #e4dfd2;padding:8px 0}
@@ -285,11 +289,23 @@
 
     <div class="card">
       <div class="card-h"><h2>خطوات التسجيل</h2><span class="chip">٣ خطوات</span></div>
-      <ol class="steps">
+      <div class="seg" id="stepsTabs">
+        <button class="on" data-steps="leader">للّيدر</button>
+        <button data-steps="member">للعضو</button>
+      </div>
+
+      <ol class="steps" id="steps-leader">
+        <li><b>دوس «إنشاء مجموعة».</b> اكتب اسم المجموعة، اسمك، و رمز سري من ٤ لـ ٦ أرقام. الرمز بيتحفظ على السيرفر، بترجع بيه ليدر من أي موبايل حتى لو مسحت بيانات المتصفح.</li>
+        <li><b>اختار موضوع البحث.</b> من «اختار موضوع المجموعة» اختار موضوع و دوس «احجز». أول ما تحجز، الموضوع بيتقفل باسم مجموعتك و محدش تاني ياخده.</li>
+        <li><b>ابعت اللينك للفريق.</b> دوس «ابعت اللينك للفريق» و ابعته على واتساب. تقدر كمان تضيف أو تشيل أعضاء، و تسلّم الليدرية لأي عضو بـ«خلّيه ليدر».</li>
+      </ol>
+
+      <ol class="steps hide" id="steps-member">
         <li><b>افتح لينك الموقع.</b> <a href="https://tinyurl.com/22qfkl6y" target="_blank" rel="noopener">tinyurl.com/22qfkl6y</a> — لو الليدر بعتلك كود المجموعة، خده معاك.</li>
         <li><b>اكتب الكود و اسمك.</b> الكود في خانة «كود المجموعة»، و اسمك زي ما هو في الفصل، و دوس «انضمام بالكود». لو فتحت اللينك اللي الليدر بعتهولك على واتساب، الكود بيتحط لوحده و انت بس تكتب اسمك.</li>
         <li><b>خلاص، دخلت.</b> هتلاقي مجموعتك و أعضائها و موضوع البحث اللي الليدر اختاره. مفيش حاجة تانية تعملها.</li>
       </ol>
+
       <div class="note">الليدر بس هو اللي يعمل المجموعة، يختار الموضوع، يضيف أو يشيل أعضاء، و يبعت اللينك للفريق.</div>
     </div>
 
@@ -1633,6 +1649,17 @@ function closeModals(){
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModals(); });
 [adminModal, helpModal].forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
+
+/* ---------------------------- steps tabs ---------------------------- */
+document.querySelectorAll("#stepsTabs button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("#stepsTabs button").forEach(x => x.classList.toggle("on", x === b));
+    ["leader", "member"].forEach(k => {
+      const el = document.getElementById("steps-" + k);
+      if (el) el.classList.toggle("hide", k !== b.dataset.steps);
+    });
+  };
+});
 
 /* ---------------------------- boot ---------------------------- */
 document.querySelectorAll("#tabs button").forEach(b => {
