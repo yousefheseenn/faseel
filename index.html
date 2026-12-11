@@ -730,6 +730,402 @@ function exportGroupsCsv(){
   toast("اتنزّل ملف CSV فيه " + (ADMIN.groups || []).length + " مجموعة");
 }
 
+/* ---------------------------- PDF export ---------------------------- */
+/*  A4 · عربي RTL · جاهز للطباعة
+    كل صفحة بتترسم على canvas بالمقاسات الحقيقية، وبعدين بتتحول JPEG
+    وتتحط جوه ملف PDF (من غير أي مكتبة خارجية). */
+
+const PDF_W = 595.28, PDF_H = 841.89;
+const PDF_MX = 36, PDF_MT = 34, PDF_MB = 40;
+const PDF_SCALE = 2.4;
+const PDF_FONT = "'Cairo','Baloo Bhaijaan 2',system-ui,sans-serif";
+const PDF_C = {
+  ink: "#1b2145", ink2: "#2a3160", muted: "#7d8199",
+  tint: "#eef0f8", tint2: "#f5f7fc", line: "#e4dfd2",
+  ok: "#1f7a4d", okbg: "#e7f4ec", warn: "#b3402f", white: "#ffffff"
+};
+const PDF_AR = "٠١٢٣٤٥٦٧٨٩";
+const pdfAr = n => String(n == null ? "" : n).replace(/\d/g, d => PDF_AR[+d]);
+const PDF_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+
+function pdfDateLabel(d){
+  return pdfAr(d.getDate()) + " " + PDF_MONTHS[d.getMonth()] + " " + pdfAr(d.getFullYear());
+}
+function pdfFileDate(d){
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function pdfFont(ctx, size, weight){ ctx.font = (weight || 400) + " " + size + "px " + PDF_FONT; }
+function pdfW(ctx, s, size, weight){ pdfFont(ctx, size, weight); return ctx.measureText(String(s == null ? "" : s)).width; }
+function pdfText(ctx, s, x, y, size, weight, color, align){
+  pdfFont(ctx, size, weight);
+  ctx.direction = "rtl";
+  ctx.textAlign = align || "right";
+  ctx.fillStyle = color || PDF_C.ink;
+  ctx.fillText(String(s == null ? "" : s), x, y);
+}
+function pdfTextMid(ctx, s, x, yTop, boxH, size, weight, color, align){
+  pdfText(ctx, s, x, yTop + boxH / 2 + size * 0.35, size, weight, color, align);
+}
+function pdfWrap(ctx, s, maxW, size, weight){
+  pdfFont(ctx, size, weight);
+  const words = String(s == null ? "" : s).split(/\s+/).filter(Boolean);
+  const out = []; let cur = "";
+  words.forEach(w => {
+    const t = cur ? cur + " " + w : w;
+    if (!cur || ctx.measureText(t).width <= maxW) cur = t;
+    else { out.push(cur); cur = w; }
+  });
+  if (cur) out.push(cur);
+  return out.length ? out : [""];
+}
+function pdfRound(ctx, x, y, w, h, r){
+  const rr = Math.max(0, Math.min(r, h / 2, w / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+function pdfChips(ctx, names, maxW, size){
+  const padX = 3.6, gap = 3.6, chipH = size + 5.8, lineGap = 2;
+  const lines = []; let cur = [], curW = 0;
+  names.forEach(nm => {
+    const w = pdfW(ctx, nm, size, 700) + padX * 2;
+    if (cur.length && curW + gap + w > maxW){ lines.push(cur); cur = []; curW = 0; }
+    curW += (cur.length ? gap : 0) + w;
+    cur.push({ t: nm, w: w });
+  });
+  if (cur.length) lines.push(cur);
+  return {
+    lines: lines, padX: padX, chipH: chipH, lineGap: lineGap,
+    h: lines.length ? lines.length * chipH + (lines.length - 1) * lineGap : chipH
+  };
+}
+
+function pdfNewPage(doc){
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(PDF_W * PDF_SCALE);
+  cv.height = Math.round(PDF_H * PDF_SCALE);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(PDF_SCALE, 0, 0, PDF_SCALE, 0, 0);
+  ctx.fillStyle = PDF_C.white;
+  ctx.fillRect(0, 0, PDF_W, PDF_H);
+  ctx.direction = "rtl";
+  ctx.textBaseline = "alphabetic";
+  doc.pages.push({ cv: cv, ctx: ctx });
+  doc.ctx = ctx;
+  doc.y = PDF_MT;
+  doc.limit = PDF_H - PDF_MB;
+  return ctx;
+}
+
+/* ---- PDF container: كل صفحة صورة JPEG ---- */
+function pdfJpegBytes(cv){
+  const dataUrl = cv.toDataURL("image/jpeg", 0.94);
+  const bin = atob(dataUrl.split(",")[1]);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function pdfBuildBlob(pages){
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0;
+  const push = v => {
+    const b = (typeof v === "string") ? enc.encode(v) : v;
+    chunks.push(b); len += b.length;
+  };
+  push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a])); // %PDF-1.4
+  push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  const n = pages.length;
+  const off = {};
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+  off[1] = len; push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  off[2] = len; push("2 0 obj\n<< /Type /Pages /Count " + n + " /Kids [" + kids.join(" ") + "] >>\nendobj\n");
+  const W = PDF_W.toFixed(2), H = PDF_H.toFixed(2);
+  for (let i = 0; i < n; i++){
+    const pageObj = 3 + i * 3, contObj = pageObj + 1, imgObj = pageObj + 2;
+    const cv = pages[i].cv;
+    off[pageObj] = len;
+    push(pageObj + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H +
+      "] /Resources << /XObject << /Im0 " + imgObj + " 0 R >> /ProcSet [/PDF /ImageC] >> /Contents " + contObj + " 0 R >>\nendobj\n");
+    const content = "q\n" + W + " 0 0 " + H + " 0 0 cm\n/Im0 Do\nQ\n";
+    off[contObj] = len;
+    push(contObj + " 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
+    const jpg = pdfJpegBytes(cv);
+    off[imgObj] = len;
+    push(imgObj + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + cv.width + " /Height " + cv.height +
+      " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n");
+    push(jpg);
+    push("\nendstream\nendobj\n");
+  }
+  const total = n * 3 + 3;
+  const xrefPos = len;
+  let xref = "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for (let o = 1; o < total; o++) xref += String(off[o]).padStart(10, "0") + " 00000 n \n";
+  push(xref);
+  push("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF\n");
+  return new Blob(chunks, { type: "application/pdf" });
+}
+
+/* ---- تخطيط الورقة ---- */
+async function buildFaseelPdf(admin){
+  try {
+    await Promise.all([
+      document.fonts.load("400 12px Cairo", "فصل"),
+      document.fonts.load("600 12px Cairo", "فصل"),
+      document.fonts.load("700 12px Cairo", "فصل"),
+      document.fonts.load("800 12px Cairo", "فصل"),
+      document.fonts.load("900 12px Cairo", "فصل")
+    ]);
+    await document.fonts.ready;
+  } catch(e){}
+
+  const now = new Date();
+  const groups = (admin.groups || []).slice().sort((a, b) =>
+    String(a.created_at || "").localeCompare(String(b.created_at || "")) ||
+    String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+  const topics = (admin.topics || []).slice().sort((a, b) => (a.n || 0) - (b.n || 0));
+  const taken = topics.filter(t => t.group_id);
+  const students = groups.reduce((s, g) => s + ((g.members || []).length || g.count || 0), 0);
+
+  const doc = { pages: [], ctx: null, y: 0, limit: 0 };
+  let ctx = pdfNewPage(doc);
+  const rightEdge = PDF_W - PDF_MX;
+  const contentW = rightEdge - PDF_MX;
+
+  /* ---- الترويسة ---- */
+  const bandH = 78;
+  ctx.fillStyle = PDF_C.ink;
+  pdfRound(ctx, PDF_MX, PDF_MT, contentW, bandH, 16); ctx.fill();
+  pdfText(ctx, "فصل ٢/١١", rightEdge - 20, PDF_MT + 37, 24, 900, PDF_C.white);
+  pdfText(ctx, "توزيع المجموعات و مواضيع البحث", rightEdge - 20, PDF_MT + 58, 10.5, 600, "rgba(255,255,255,.82)");
+  pdfText(ctx, pdfDateLabel(now), PDF_MX + 20, PDF_MT + 34, 10, 700, "rgba(255,255,255,.88)", "left");
+  pdfText(ctx, "yousefheseenn.github.io/faseel", PDF_MX + 20, PDF_MT + 52, 8.2, 600, "rgba(255,255,255,.55)", "left");
+  doc.y = PDF_MT + bandH + 16;
+
+  /* ---- أرقام سريعة ---- */
+  const stats = [
+    pdfAr(groups.length) + " مجموعة",
+    pdfAr(taken.length) + " من " + pdfAr(topics.length) + " موضوع متاخد",
+    pdfAr(students) + " طالب"
+  ];
+  let cx = rightEdge;
+  stats.forEach(s => {
+    const w = pdfW(ctx, s, 9.4, 700) + 20;
+    ctx.fillStyle = PDF_C.tint;
+    pdfRound(ctx, cx - w, doc.y, w, 22, 11); ctx.fill();
+    pdfTextMid(ctx, s, cx - 10, doc.y, 22, 9.4, 700, PDF_C.ink2);
+    cx -= w + 7;
+  });
+  doc.y += 22 + 22;
+
+  /* ---- عنوان قسم ---- */
+  function section(title, sub){
+    ctx = doc.ctx;
+    ctx.fillStyle = PDF_C.ink;
+    pdfRound(ctx, rightEdge - 4, doc.y + 1, 4, 15, 2); ctx.fill();
+    pdfText(ctx, title, rightEdge - 12, doc.y + 13, 13, 900, PDF_C.ink);
+    if (sub) pdfText(ctx, sub, PDF_MX, doc.y + 13, 9, 600, PDF_C.muted, "left");
+    doc.y += 20;
+    ctx.strokeStyle = PDF_C.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PDF_MX, doc.y); ctx.lineTo(rightEdge, doc.y); ctx.stroke();
+    doc.y += 12;
+  }
+
+  /* ---- ترقيم الصفحات + ترويسة الصفحات اللي بعد الأولى ---- */
+  function runningHead(){
+    ctx = doc.ctx;
+    pdfText(ctx, "فصل ٢/١١ · توزيع المجموعات و مواضيع البحث", rightEdge, PDF_MT + 4, 8.4, 700, PDF_C.muted);
+    pdfText(ctx, pdfDateLabel(now), PDF_MX, PDF_MT + 4, 8.4, 600, PDF_C.muted, "left");
+    ctx.strokeStyle = PDF_C.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PDF_MX, PDF_MT + 12); ctx.lineTo(rightEdge, PDF_MT + 12); ctx.stroke();
+    doc.y = PDF_MT + 30;
+  }
+
+  /* ================= المجموعات ================= */
+  section("المجموعات", pdfAr(groups.length) + " مجموعة · " + pdfAr(students) + " طالب");
+
+  const COLS = [
+    { label: "#",       w: 24,  align: "center" },
+    { label: "المجموعة", w: 100 },
+    { label: "الليدر",   w: 78 },
+    { label: "الأعضاء",  w: 196 },
+    { label: "الموضوع",  w: 125 }
+  ];
+  const colX = []; let acc = rightEdge;
+  COLS.forEach(c => { colX.push({ right: acc, left: acc - c.w, w: c.w }); acc -= c.w; });
+
+  function tableHead(){
+    ctx = doc.ctx;
+    const h = 22;
+    ctx.fillStyle = PDF_C.tint;
+    pdfRound(ctx, PDF_MX, doc.y, contentW, h, 8); ctx.fill();
+    COLS.forEach((c, i) => {
+      const x = colX[i];
+      const align = c.align || "right";
+      const tx = align === "center" ? (x.right + x.left) / 2 : x.right - 8;
+      pdfTextMid(ctx, c.label, tx, doc.y, h, 9, 800, PDF_C.ink, align);
+    });
+    doc.y += h;
+  }
+
+  const ROW_PAD = 7;
+  tableHead();
+
+  if (!groups.length){
+    ctx = doc.ctx;
+    pdfText(ctx, "لسه مفيش مجموعات متسجلة.", rightEdge - 2, doc.y + 20, 9.4, 600, PDF_C.muted);
+    doc.y += 34;
+  }
+
+  groups.forEach((g, gi) => {
+    const t = topics.find(x => x.id === g.topic_id) || (g.topic_title ? { title: g.topic_title } : null);
+    const members = (g.members || []).map(m => (m && m.name) ? m.name : String(m));
+    // قياس الخلايا
+    pdfFont(ctx, 9.8, 800);
+    const nameLines = pdfWrap(ctx, g.name || "—", colX[1].w - 14, 9.8, 800);
+    const codeLine = "كود " + (g.code || "—");
+    const leaderLines = pdfWrap(ctx, g.leader || "—", colX[2].w - 14, 8.6, 600);
+    const chips = pdfChips(ctx, members, colX[3].w - 14, 7.6);
+    const topicLines = pdfWrap(ctx, t ? t.title : "لسه مختارتش موضوع", colX[4].w - 14, 8.6, 700);
+    const nameH = nameLines.length * 11.6 + 9.6;
+    const leaderH = leaderLines.length * 11;
+    const topicH = topicLines.length * 11;
+    const rowH = Math.max(nameH, leaderH, chips.h, topicH, 12) + ROW_PAD * 2;
+
+    if (doc.y + rowH > doc.limit){
+      ctx = pdfNewPage(doc);
+      runningHead();
+      tableHead();
+    }
+    ctx = doc.ctx;
+    const top = doc.y;
+
+    if (gi % 2 === 1){
+      ctx.fillStyle = "#fbfaf5";
+      pdfRound(ctx, PDF_MX, top, contentW, rowH, 6); ctx.fill();
+    }
+
+    // الرقم
+    pdfTextMid(ctx, pdfAr(gi + 1), (colX[0].right + colX[0].left) / 2, top, rowH, 9, 800, PDF_C.muted, "center");
+    // اسم المجموعة + الكود
+    let yy = top + ROW_PAD + 9.4;
+    nameLines.forEach((ln, i) => {
+      pdfText(ctx, ln, colX[1].right - 7, yy + i * 11.6, 9.8, 800, PDF_C.ink);
+    });
+    pdfText(ctx, codeLine, colX[1].right - 7, yy + nameLines.length * 11.6 - 1, 7.4, 600, PDF_C.muted);
+    // الليدر
+    yy = top + ROW_PAD + 8.6;
+    leaderLines.forEach((ln, i) => {
+      pdfText(ctx, ln, colX[2].right - 7, yy + i * 11, 8.6, 600, PDF_C.ink2);
+    });
+    // الأعضاء (شرايط)
+    let cy = top + ROW_PAD;
+    chips.lines.forEach(line => {
+      let xr = colX[3].right - 7;
+      line.forEach(ch => {
+        const x = xr - ch.w;
+        ctx.fillStyle = PDF_C.tint2;
+        pdfRound(ctx, x, cy, ch.w, chips.chipH, 7); ctx.fill();
+        pdfTextMid(ctx, ch.t, xr - chips.padX, cy, chips.chipH, 7.6, 700, PDF_C.ink2);
+        xr = x - 4;
+      });
+      cy += chips.chipH + chips.lineGap;
+    });
+    // الموضوع
+    yy = top + ROW_PAD + 8.6;
+    topicLines.forEach((ln, i) => {
+      pdfText(ctx, ln, colX[4].right - 7, yy + i * 11, 8.6, 700, t ? PDF_C.ink2 : PDF_C.warn);
+    });
+
+    ctx.strokeStyle = "#efeade"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PDF_MX, top + rowH); ctx.lineTo(rightEdge, top + rowH); ctx.stroke();
+    doc.y = top + rowH;
+  });
+
+  doc.y += 18;
+
+  /* ================= المواضيع ================= */
+  if (doc.y + 60 > doc.limit){ ctx = pdfNewPage(doc); runningHead(); }
+  section("مواضيع البحث", pdfAr(taken.length) + " من " + pdfAr(topics.length) + " متاخد");
+
+  const STATUS_W_MAX = 150;
+  topics.forEach(t => {
+    ctx = doc.ctx;
+    const innerW = contentW - 34;
+    const qLines = pdfWrap(ctx, t.question || "", innerW, 8.6, 600);
+    const blockH = 18 + qLines.length * 11.4 + 12;
+    if (doc.y + blockH > doc.limit){
+      ctx = pdfNewPage(doc);
+      runningHead();
+      section("مواضيع البحث (تكملة)", "");
+    }
+    const top = doc.y;
+    // رقم الموضوع
+    ctx.fillStyle = PDF_C.tint;
+    pdfRound(ctx, rightEdge - 19, top, 19, 19, 6); ctx.fill();
+    pdfTextMid(ctx, pdfAr(t.n), rightEdge - 9.5, top, 19, 9.6, 900, PDF_C.ink, "center");
+    // العنوان
+    pdfText(ctx, t.title || "", rightEdge - 25, top + 13.4, 10.4, 800, PDF_C.ink);
+    // حالة الموضوع
+    const statusTxt = t.group_id ? (t.group_name || "متاخد") : "متاح";
+    const statusW = Math.min(pdfW(ctx, statusTxt, 7.8, 700) + 16, STATUS_W_MAX);
+    ctx.fillStyle = t.group_id ? PDF_C.okbg : "#f1efe8";
+    pdfRound(ctx, PDF_MX, top + 1, statusW, 16, 8); ctx.fill();
+    pdfTextMid(ctx, statusTxt, PDF_MX + statusW - 8, top + 1, 16, 7.8, 700, t.group_id ? PDF_C.ok : "#8a7550");
+    // السؤال
+    let qy = top + 26;
+    qLines.forEach((ln, i) => {
+      pdfText(ctx, ln, rightEdge - 25, qy + i * 11.4, 8.6, 600, PDF_C.muted);
+    });
+    doc.y = top + blockH;
+    ctx.strokeStyle = "#efeade"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PDF_MX, doc.y - 4); ctx.lineTo(rightEdge, doc.y - 4); ctx.stroke();
+  });
+
+  /* ---- التذييل ---- */
+  const total = doc.pages.length;
+  doc.pages.forEach((p, i) => {
+    const c = p.ctx;
+    const fy = PDF_H - 26;
+    c.strokeStyle = PDF_C.line; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(PDF_MX, fy - 12); c.lineTo(rightEdge, fy - 12); c.stroke();
+    pdfText(c, "فصل ٢/١١ · " + pdfDateLabel(now), rightEdge, fy + 1, 8, 700, PDF_C.muted);
+    pdfText(c, "صفحة " + pdfAr(i + 1) + " من " + pdfAr(total), PDF_MX, fy + 1, 8, 700, PDF_C.muted, "left");
+  });
+
+  return pdfBuildBlob(doc.pages);
+}
+
+async function exportPdf(){
+  if (!ADMIN){ toast("افتح الإدارة الأول"); return; }
+  const btn = document.getElementById("btnPdf");
+  const label = btn ? btn.textContent : "";
+  if (btn){ btn.disabled = true; btn.textContent = "بيجهز الـ PDF…"; }
+  try {
+    const blob = await buildFaseelPdf(ADMIN);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "faseel-2-11-" + pdfFileDate(new Date()) + ".pdf";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast("اتنزّل ملف PDF فيه " + (ADMIN.groups || []).length + " مجموعة و " + (ADMIN.topics || []).length + " موضوع");
+  } catch(e){
+    toast("مش قادر أطلع الـ PDF. جرّب تاني.");
+  } finally {
+    if (btn){ btn.disabled = false; btn.textContent = label || "تصدير PDF"; }
+  }
+}
+
 async function loadAdmin(){
   const body = document.getElementById("adminBody");
   try {
@@ -744,6 +1140,7 @@ async function loadAdmin(){
         '<span class="chip">' + ar(r.groups.length) + ' مجموعة</span>' +
         '<span class="chip">' + ar(taken.length) + ' من ' + ar(r.topics.length) + ' موضوع متاخد</span>' +
         '<button class="btn sm" id="btnExport">تصدير CSV</button>' +
+        '<button class="btn sm" id="btnPdf">تصدير PDF</button>' +
       '</div>' +
       '<h3 style="font-size:15px;margin:12px 0 4px">المواضيع المقفولة</h3>' +
       (taken.length ? taken.map(t =>
@@ -761,6 +1158,8 @@ async function loadAdmin(){
 
     const exp = document.getElementById("btnExport");
     if (exp) exp.onclick = exportGroupsCsv;
+    const pdfBtn = document.getElementById("btnPdf");
+    if (pdfBtn) pdfBtn.onclick = exportPdf;
 
     body.querySelectorAll("[data-open]").forEach(b => {
       b.onclick = async () => {
