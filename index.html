@@ -451,7 +451,11 @@ async function rpc(fn, args){
     try { const j = JSON.parse(txt); m = j.message || j.hint || txt; } catch(e){}
     throw new Error(m || ("HTTP " + res.status));
   }
-  return txt ? JSON.parse(txt) : null;
+  if (!txt) return null;
+  const j = JSON.parse(txt);
+  /* لو الليدرية اتسحبت من جهاز تاني: نظّف الواجهة على طول */
+  if (j && j.error === "NOT_LEADER") setTimeout(() => refresh(true), 60);
+  return j;
 }
 
 function esc(s){
